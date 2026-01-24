@@ -75,6 +75,7 @@ In both modes, the script registers a **MediaSession** that appears in Android's
 - **Multi-Tab Awareness**: Seamlessly transfer the keepalive to another tab by tapping its badge
 - **Battery Conscious**: Configurable parameters allow you to balance stability against battery consumption
 - **Non-Intrusive**: Avoids overriding MediaSession while real media is playing on the page
+- **Optional Notification Controls**: Allow or block pause/play from Android notification controls per mode
 
 ---
 
@@ -153,6 +154,16 @@ To stop KeepAlive:
 
 Alternatively, simply close the master tab.
 
+### Controlling KeepAlive from Notifications
+
+By default, KeepAlive ignores pause commands from Android notification controls. This prevents accidental deactivation and makes KeepAlive more robust against other apps trying to stop it.
+
+If you prefer to control KeepAlive via the notification player:
+
+1. Set `VideoKeepAliveAllowInput: true` and/or `AudioKeepAliveAllowInput: true` in the profile configuration
+2. You can now pause and resume KeepAlive using the notification media controls
+3. KeepAlive will stay paused until you manually resume it or reactivate via the badge
+
 ### Using Profile 2 (Aggressive Mode)
 
 Profile 2 provides more aggressive KeepAlive settings for devices that need stronger protection.
@@ -213,6 +224,7 @@ Each profile contains the following parameters:
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `VideoKeepAlive` | Boolean | Enable/disable Video KeepAlive (hidden video + MediaSession). |
+| `VideoKeepAliveAllowInput` | Boolean | Allow pause/play from notification controls. `false` = ignores pause commands and resumes automatically. `true` = can be paused and resumed via notifications. |
 | `canvasStreamFps` | Number | FPS for the canvas-based hidden video stream. Higher values create more activity but use more battery. Typical range: `0.1` to `2`. |
 | `muted` | Boolean | Whether the hidden video is muted. For silent operation set `true`. |
 | `volume` | Number | Video volume (0 to 1). Usually keep at `0`. |
@@ -222,6 +234,7 @@ Each profile contains the following parameters:
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `AudioKeepAlive` | Boolean | Enable/disable Audio KeepAlive (hidden audio + MediaSession). |
+| `AudioKeepAliveAllowInput` | Boolean | Allow pause/play from notification controls. `false` = ignores pause commands and resumes automatically. `true` = can be paused and resumed via notifications. |
 | `AudioFrequencyHz` | Number | Tone frequency in Hz. For quiet/less noticeable output, try high values like `18000`. |
 | `AudioGain` | Number | Tone loudness multiplier. Use very small values like `0.000001` to keep it effectively silent. |
 | `AudioResumeIntervalMs` | Number | Audio resume interval, if it somehow stops (`0 = off`). |

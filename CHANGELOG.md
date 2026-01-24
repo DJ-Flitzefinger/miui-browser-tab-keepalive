@@ -9,13 +9,13 @@ The format is based on **Keep a Changelog** and this project adheres to **Semant
 ### Changed
 ### Fixed
 
-## [2.0.0] - 2026-01-24
+## [2.1.0] - 2026-01-24
 ### Added
-- Added **AudioKeepAlive** (hidden audio playback + MediaSession) as an alternative to VideoKeepAlive.
-- Added **KeepAlivePriority** to control the primary keepalive mode (audio/video) when both are enabled.
+- `VideoKeepAliveAllowInput` option to control whether Video KeepAlive can be paused/resumed via Android notification controls.
+- `AudioKeepAliveAllowInput` option to control whether Audio KeepAlive can be paused/resumed via Android notification controls.
 
 ### Changed
-- Renamed keepalive modes to consistent names:
+- Renamed keepalive script identifiers:
   - `phantomKeepAlive` → `VideoKeepAlive`
   - `webAudioKeepAlive` → `AudioKeepAlive`
 - Reworked MediaSession handling to present **“Video KeepAlive”** / **“Audio KeepAlive”** in Android media controls.
@@ -25,7 +25,6 @@ The format is based on **Keep a Changelog** and this project adheres to **Semant
 - Fixed activation/visibility issues where the lock badge state could get out of sync.
 - Improved AudioKeepAlive stability by actively resuming audio playback when suspended.
 - General cleanup and reliability improvements across the keepalive lifecycle (start/stop/master tab switch).
-
 
 ## [1.0.0] - 2026-01-18
 ### Added
