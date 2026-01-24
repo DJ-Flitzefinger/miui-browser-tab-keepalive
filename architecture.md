@@ -8,13 +8,13 @@ It is written to give both programmers and automated tools (AI) a complete menta
 ## 1. System Goal
 
 Aggressive Android ROMs (MIUI / HyperOS and similar) often kill mobile browser processes or discard background tabs.
-This script increases browser survival by **making the OS believe the browser is actively playing media**, which typically receives higher priority in Android’s process management.
+This script increases browser survival by **making the OS believe the browser is actively playing media**, which typically receives higher priority in Android's process management.
 
 The script achieves this by:
 
-- Running **one dedicated “Master Tab”** that produces **continuous media activity**
+- Running **one dedicated "Master Tab"** that produces **continuous media activity**
 - Exposing an **Android media notification** via **MediaSession**
-- Optionally adding low-cost “still active” signals (Web Locks API)
+- Optionally adding low-cost "still active" signals (Web Locks API)
 - Providing **two user-tunable profiles** for community experimentation
 
 ---
@@ -105,7 +105,9 @@ Profiles are mapped into a normalized `SETTINGS` object by:
 Core toggles / parameters:
 
 - `VideoKeepAlive` (boolean)
+- `VideoKeepAliveAllowInput` (boolean) — controls notification input behavior
 - `AudioKeepAlive` (boolean)
+- `AudioKeepAliveAllowInput` (boolean) — controls notification input behavior
 - `KeepAlivePriority` (`'video'` or `'audio'`)  
   Determines which mechanism becomes the **primary** mode when both are enabled.
 
@@ -204,19 +206,20 @@ Pseudo logic:
 - If priority == `audio`: audio → fallback to video (only if audio disabled)
 - Otherwise: video → fallback to audio (only if video disabled)
 
-> Note: “fallback” here means *selection*, not automatic runtime switching.
+> Note: "fallback" here means *selection*, not automatic runtime switching.
 
 ### 8.2 Start sequence
 
 `startKeepAlive()`:
 
 1. Marks engine running (`runningKeepAlive = true`)
-2. Acquires WebLock (optional)
-3. Starts **primary mode**:
+2. Resets manual pause state (`keepAliveManuallyPaused = false`)
+3. Acquires WebLock (optional)
+4. Starts **primary mode**:
    - `AudioKeepAlive` → `startAudioKeepAlive()`
    - `VideoKeepAlive` → `ensureVideoElement()` + `.play()`
-4. Asserts MediaSession “playing”
-5. Starts optional loops:
+5. Asserts MediaSession "playing"
+6. Starts optional loops:
    - **Video retry watchdog** (only in video mode if enabled)
    - **MediaSession refresh loop** (if enabled)
 
@@ -224,6 +227,7 @@ Pseudo logic:
 
 `stopKeepAlive()`:
 
+- Resets manual pause state
 - Stops MediaSession refresh
 - Clears MediaSession metadata / playback state
 - Stops watchdog loop
@@ -250,12 +254,13 @@ Create *continuous* media playback without relying on a real video source.
 4. The canvas stream is set as `video.srcObject`.
 5. The element is appended to the document and played.
 
-This yields a “real” active video playback pipeline from the browser’s perspective.
+This yields a "real" active video playback pipeline from the browser's perspective.
 
 ### Recovery
 
 - `tryResumeVideoKeepAlive()` attempts to call `video.play()` if paused.
 - If `retryWatchdog` is enabled, a backoff loop retries `play()` periodically.
+- Recovery is skipped if `keepAliveManuallyPaused` is true and `allowInput` is enabled.
 
 ---
 
@@ -263,7 +268,7 @@ This yields a “real” active video playback pipeline from the browser’s per
 
 ### Purpose
 
-Provide a “media playing” signal using audio output + MediaSession.
+Provide a "media playing" signal using audio output + MediaSession.
 
 ### Implementation
 
@@ -288,6 +293,7 @@ If `AudioResumeIntervalMs > 0`, a periodic loop attempts to:
 
 - resume `AudioContext` if suspended
 - replay the `<audio>` element if paused
+- skip resume if `keepAliveManuallyPaused` is true and `allowInput` is enabled
 
 ---
 
@@ -301,9 +307,29 @@ The MediaSession layer is what makes the keepalive visible to Android as a real 
   - `"Video KeepAlive"` or `"Audio KeepAlive"`
 - Sets `navigator.mediaSession.playbackState = 'playing'`
 - Registers action handlers:
-  - `play` → resumes current primary mode
-  - `pause` → pauses current primary mode
+  - `play` → resumes current primary mode, clears manual pause state
+  - `pause` → pauses current primary mode (behavior depends on `allowInput`)
   - `stop` → clears master state (disables keepalive)
+
+### Notification Input Control (AllowInput)
+
+The `allowInput` setting controls how pause commands from Android notification controls are handled:
+
+| `allowInput` | Pause behavior |
+|---|---|
+| `false` (default) | Pause is immediately followed by automatic resume. KeepAlive cannot be paused via notifications. |
+| `true` | Pause sets `keepAliveManuallyPaused = true`. KeepAlive stays paused until user resumes via notification or reactivates via badge. |
+
+When manually paused:
+
+- `navigator.mediaSession.playbackState` is set to `'paused'`
+- Recovery loops (watchdog, audio resume timer) skip automatic resume
+- MediaSession refresh does not force playback restart
+
+When play is triggered (manually or via notification):
+
+- `keepAliveManuallyPaused` is cleared
+- Playback resumes normally
 
 ### Refresh loop (optional)
 
@@ -311,6 +337,7 @@ If `mediaSessionRefresh` is enabled and interval > 0:
 
 - periodically reasserts metadata + playbackState  
   This can prevent ROMs from dismissing the media notification.
+- respects manual pause state (does not force resume if paused)
 
 ### Safety: avoid interfering with real media
 
@@ -329,7 +356,7 @@ When enabled, the script holds an exclusive Web Lock:
 - lock name: `"ffka-keepalive"`
 - lock promise never resolves
 
-This provides a small “tab is busy” signal.
+This provides a small "tab is busy" signal.
 It is released via `AbortController.abort()` when keepalive stops.
 
 ---
@@ -342,6 +369,7 @@ It is released via `AbortController.abort()` when keepalive stops.
 | Autoplay restrictions | audio/video `.play()` rejects | User must initialize media playback once (gesture requirement) |
 | Master tab closed | keepalive stops unexpectedly | Any other tab can claim master by tapping badge |
 | ROM takes over MediaSession with another app | KeepAlive notification replaced | Script reasserts when it becomes primary again (refresh) |
+| User pauses via notification (allowInput=true) | KeepAlive paused | Stays paused until user resumes or reactivates |
 
 ---
 
@@ -353,7 +381,8 @@ It is released via `AbortController.abort()` when keepalive stops.
 2. Map them in `buildSettingsFromProfile()`
 3. Implement `startX()` / `stopX()` with idempotency guarantees
 4. Hook into `startKeepAlive()` / `stopKeepAlive()`
-5. Decide if it becomes a selectable primary mode or a parallel “extra” signal
+5. Decide if it becomes a selectable primary mode or a parallel "extra" signal
+6. Consider whether it should respect `keepAliveManuallyPaused`
 
 ### Adding new cross-tab state
 
@@ -377,5 +406,7 @@ These invariants keep the script stable across mobile browsers:
    The keepalive must work on YouTube/Vimeo without depending on their JS.
 5. **Graceful failure**  
    Any API call may throw or be unsupported; exceptions must not break the script.
+6. **Respect manual pause state**  
+   Recovery loops must check `keepAliveManuallyPaused` when `allowInput` is enabled.
 
 ---
