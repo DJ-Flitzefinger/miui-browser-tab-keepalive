@@ -91,14 +91,15 @@ In both modes, the script registers a **MediaSession** that appears in Android's
 
 This script works with any mobile browser that supports the Tampermonkey extension:
 
-| Browser | Status | Notes |
-|---------|--------|-------|
-| Firefox Mobile | Recommended | Primary development and testing browser |
-| Firefox Forks (Fennec, Mull, Iceraven) | Supported | Should work identically to Firefox Mobile |
-| Microsoft Edge | Supported | |
-| Yandex Browser | Supported | |
-| Kiwi Browser | Supported | |
-| Lemur Browser | Supported | |
+| Browser                                | Status      | Notes                                                      |
+|----------------------------------------|-------------|------------------------------------------------------------|
+| Firefox Mobile                         | Recommended | Primary development and testing browser                    |
+| Firefox Forks (Fennec, Mull, Iceraven) | Supported   | Should work identically to Firefox Mobile                  |
+| Microsoft Edge                         | Supported   |                                                            |
+| Yandex Browser                         | Supported   |                                                            |
+| Kiwi Browser                           | Supported   |                                                            |
+| Lemur Browser                          | Supported   |                                                            |
+| Safari (iOS)                           | Supported   | Use "Userscripts" by Quoid from App Store, or similar Apps |
 
 **Note for browsers that block YouTube userscripts:** Some browsers may prevent userscripts from running on YouTube. If you encounter this issue, you can use Vimeo as an alternative. The script already includes support for `vimeo.com`.
 
@@ -294,11 +295,11 @@ A practical strategy to find your optimal settings:
 
 **Not a complete guarantee**: Extremely aggressive battery saver modes or critically low memory situations may still cause your browser to be killed.
 
-**Visible media notification**: The **"Video KeepAlive"** / **"Audio KeepAlive"** entry in your media controls is intentional and necessary.
-
-**Interference with other media apps**: If another application takes over media controls for a long time, KeepAlive may become less effective until it becomes active again.
+**Visible media notification**: The **"Video KeepAlive"** / **"Audio KeepAlive"** entry in your media controls is intentional and necessary, but may interfair with other media playing.
 
 **Some browsers may block YouTube userscripts**: If your browser prevents userscripts from running on YouTube, use Vimeo as an alternative.
+
+**Loses effect while media is played in another app**: The workaround relies on the browser’s media notification to appear “active” to the OS. When another app takes over audio/video playback, this signal is replaced and the keep-alive can no longer be maintained. Short playback in another app may sometimes work by chance, but this cannot be relied on.
 
 ---
 
@@ -350,7 +351,7 @@ When sharing your configuration, please include:
 - Your `PROFILE_1` and `PROFILE_2` settings
 
 **Reddit Discussion Thread:**
-https://www.reddit.com/r/firefox/comments/1qijy56/workaround_firefox_mobile_vs_miui_the_tab/
+https://www.reddit.com/r/Xiaomi/comments/1qlm81b/fixno_rootadb_miuihyperos_keeps_killing_your/
 
 **GitHub Repository:**
 https://github.com/DJ-Flitzefinger/miui-browser-tab-keepalive
