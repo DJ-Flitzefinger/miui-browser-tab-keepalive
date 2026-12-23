@@ -1,8 +1,14 @@
 # MIUI Browser Tab KeepAlive
 
-A Tampermonkey userscript that helps prevent mobile browser tabs from being killed by aggressive Android memory management (MIUI, HyperOS, ColorOS, FunTouchOS, and similar).
+> **This project continues as [Mobile Browser Tab KeepAlive][new-repo].**
+> Version 3.2.0 is the last release under the name MIUI Browser Tab KeepAlive. New versions, documentation and issues live in the new repository.
+> To switch, disable MIUI Browser Tab KeepAlive in Tampermonkey first. Follow the [installation instructions][new-repo] and reload all open YouTube and Vimeo tabs.
 
-Works with Firefox Mobile, Microsoft Edge, Yandex Browser, Kiwi Browser, Lemur Browser, and other Tampermonkey-compatible mobile browsers.
+**Version 3.2.0** · Tampermonkey userscript for YouTube and Vimeo on Android · No root required
+
+KeepAlive uses a small, hidden media stream to help a mobile browser stay active when you switch apps or turn off the screen. It was developed for Firefox Mobile on Xiaomi devices running MIUI or HyperOS. Results depend on the browser, available memory and the device’s power settings.
+
+**Quick start** — Open YouTube or Vimeo in its own tab. Play the page video for a moment and pause it. Then tap the circle in the bottom-right corner. A white lock indicates Profile 1. Hold the circle for about half a second to try Profile 2. Tap the lock once to stop.
 
 ---
 
@@ -17,12 +23,12 @@ Works with Firefox Mobile, Microsoft Edge, Yandex Browser, Kiwi Browser, Lemur B
 - [Usage Guide](#usage-guide)
   - [Understanding the Master Tab Concept](#understanding-the-master-tab-concept)
   - [Usage](#usage)
-  - [Deactivating the KeepAlive](#deactivating-the-keepalive)
-  - [Using Profile 2 (Aggressive Mode)](#using-profile-2-aggressive-mode)
+  - [Deactivating KeepAlive](#deactivating-keepalive)
+  - [Using Profile 2](#using-profile-2)
   - [Switching the Master Tab](#switching-the-master-tab)
+  - [Reloading the Master Tab](#reloading-the-master-tab)
   - [Visual Indicator Reference](#visual-indicator-reference)
 - [Profile Configuration](#profile-configuration)
-  - [Understanding the Two Profiles](#understanding-the-two-profiles)
   - [Where to Find the Configuration](#where-to-find-the-configuration)
   - [Parameter Reference](#parameter-reference)
   - [Tuning Strategy](#tuning-strategy)
@@ -33,95 +39,65 @@ Works with Firefox Mobile, Microsoft Edge, Yandex Browser, Kiwi Browser, Lemur B
 - [License](#license)
 - [Support](#support)
 
+For implementation details, see [Architecture](architecture.md).
+
 ---
 
 ## The Problem
 
-Xiaomi's MIUI, HyperOS, and similar aggressive Android skins implement memory management that kills background applications and browser tabs without warning. This affects mobile browser users in several ways:
-
-- Switching away from your browser for even a few minutes causes tabs to be killed
-- Turning off the screen terminates the browser entirely
-- Watching a video and briefly switching to another app results in the tab being discarded
-- Form data and session state is lost
-- The browser must reload tabs from scratch, losing your place
-
-Android's standard application lifecycle is ignored by these ROMs, and there is no reliable way to prevent this behavior through system settings alone.
-
----
+When Android stops a background browser process or the browser discards an individual tab, returning to the tab can trigger a full reload. Unsaved forms and other page state may be lost. This can happen even when the browser itself is still open.
 
 ## How This Script Helps
 
-This userscript makes Android treat your browser as an active media application. Android ROMs, including aggressive ones like MIUI, usually avoid killing apps while they are actively playing media.
+Keep one supported tab open as the **master tab**. It runs the selected streams and can register a media session with the browser. This activity may help the browser stay alive. Android and the browser still decide which processes and tabs to keep.
 
-The script can keep the browser "alive" in two ways:
+| Default profile | How to activate | What runs |
+| --- | --- | --- |
+| **1 · White lock** | Tap an empty circle | A muted video generated from a small canvas |
+| **2 · Red lock** | Hold the circle for 550 ms | The same muted video plus a very quiet, looping audio track |
 
-1. **Video KeepAlive**: Creates an invisible canvas-based video stream and plays it as a hidden video element.
-2. **Audio KeepAlive**: Generates a quiet audio tone and plays it through a hidden audio element.
-
-In both modes, the script registers a **MediaSession** that appears in Android's media controls as **"Video KeepAlive"** or **"Audio KeepAlive"**. As long as this notification is present, the system is much less likely to kill the browser and discard tabs.
-
----
+Profile 2 pauses its own audio while an audible player is active in a supported tab. Muted players, such as silent previews, do not count by default. The muted video can keep running. When the last player stops, KeepAlive tries to reclaim the media session. A separate music app falls outside this detection mechanism.
 
 ## Features
 
-- **Multi-Browser Support**: Works on any mobile browser with Tampermonkey extension
-- **No Root Required**: Works entirely through a userscript, no system modifications needed
-- **Master Tab System**: Only one tab runs the keepalive mechanism at a time, conserving battery
-- **Two Configurable Profiles**: A normal profile for everyday use and an aggressive profile for difficult situations
-- **Quick Profile Switching**: Short tap for normal activation, long press for aggressive mode
-- **Video + Audio Modes**: Use hidden video playback or hidden audio playback (configurable per profile)
-- **Configurable Priority/Fallback**: If both audio and video are enabled, you can choose which one is started first
-- **Visual Feedback**: A badge in the corner shows the current state with distinct colors for each profile
-- **Multi-Tab Awareness**: Seamlessly transfer the keepalive to another tab by tapping its badge
-- **Battery Conscious**: Configurable parameters allow you to balance stability against battery consumption
-- **Non-Intrusive**: Avoids overriding MediaSession while real media is playing on the page
-- **Optional Notification Controls**: Allow or block pause/play from Android notification controls per mode
-
----
+- Switch the master tab between YouTube and Vimeo without changing settings.
+- See in every supported tab whether KeepAlive is active there, active in another tab or off.
+- Configure video, audio, media session recovery and retry timing separately for each profile.
+- Recover interrupted streams automatically. Retries use growing delays, a progress watchdog replaces a stream that no longer advances, and blocked playback restarts on your next touch.
+- Keep running in the current tab when shared storage fails.
+- See playback or coordination problems on the button through an amber border and dot.
+- Use the keyboard to toggle KeepAlive with Enter or Space when the button has focus.
 
 ## Requirements
 
-- A mobile browser with Tampermonkey extension support (see Supported Browsers below)
-- Tampermonkey extension installed
-- A device with aggressive memory management (Xiaomi, Redmi, POCO, Realme, Oppo, Vivo, or similar)
+- An Android browser that can run Tampermonkey on the selected site.
+- Shared userscript storage across tabs. Change notifications speed up coordination, and polling replaces them where they are missing. Tampermonkey’s tab APIs help the master tab retain its identity across page reloads.
+- Canvas stream capture for the default video stream. Profile 2 also needs permission to play audio. Media controls depend on browser support for the Media Session API.
 
----
+If shared storage fails, KeepAlive still works in the tab where you activate it. The button shows an amber warning until storage responds again.
 
 ## Supported Browsers
 
-This script works with any mobile browser that supports the Tampermonkey extension:
+Firefox Mobile on Android is the primary test browser. Other browsers, including Firefox derivatives, Edge, Yandex Browser, Kiwi Browser and Lemur Browser, depend on their extension and media support. Verify the behavior on your own browser build before relying on it.
 
-| Browser                                | Status      | Notes                                                      |
-|----------------------------------------|-------------|------------------------------------------------------------|
-| Firefox Mobile                         | Recommended | Primary development and testing browser                    |
-| Firefox Forks (Fennec, Mull, Iceraven) | Supported   | Should work identically to Firefox Mobile                  |
-| Microsoft Edge                         | Supported   |                                                            |
-| Yandex Browser                         | Supported   |                                                            |
-| Kiwi Browser                           | Supported   |                                                            |
-| Lemur Browser                          | Supported   |                                                            |
-| Safari (iOS)                           | Supported   | Use "Userscripts" by Quoid from App Store, or similar Apps |
-
-**Note for browsers that block YouTube userscripts:** Some browsers may prevent userscripts from running on YouTube. If you encounter this issue, you can use Vimeo as an alternative. The script already includes support for `vimeo.com`.
-
----
+KeepAlive runs on HTTPS pages at `youtube.com`, its subdomains (including `m.youtube.com`), `youtu.be`, `vimeo.com` and its subdomains. Open the site directly in a tab. An embedded player on a different site will not display the button.
 
 ## Installation
 
-1. Install Tampermonkey from your browser's add-on/extension store:
-   - Firefox: https://addons.mozilla.org/firefox/addon/tampermonkey/
-   - Other browsers: Search for "Tampermonkey" in your browser's extension store
+1. Install Tampermonkey from your browser’s extension store. [Tampermonkey for Firefox](https://addons.mozilla.org/firefox/addon/tampermonkey/)
+2. Open the [Greasy Fork listing](https://greasyfork.org/en/scripts/563527-miui-browser-tab-keepalive) or open the project’s `miui-browser-tab-keepalive.user.js` file in Tampermonkey. Check that the script header says `@version 3.2.0` to follow this guide.
+3. Confirm installation and allow the extension to run on the sites you use.
+4. Reload open YouTube and Vimeo tabs. Look for the circle in the bottom-right corner.
 
-2. Visit the Greasy Fork page and tap "Install":
-   https://greasyfork.org/en/scripts/563527-miui-browser-tab-keepalive
+Keep only one KeepAlive script enabled. The duplicate check only applies to copies of MIUI Browser Tab KeepAlive.
 
-3. Confirm the installation when Tampermonkey prompts you
+**Upgrading from 3.0.0** — After the update, reload all open YouTube and Vimeo tabs and select your master tab again. Version 3.2.0 uses different storage keys, so a tab still running 3.0.0 cannot see the new master tab.
 
-4. Open any YouTube or Vimeo page to verify the installation — you should see a small circle badge in the bottom-right corner
+**Upgrading from 3.1.0** — Version 3.2.0 replaces the installed script. `VideoMuted` and `VideoVolume` no longer exist, and `AudioLoopDurationSeconds` has a minimum of 4. Reapply other changes using the [parameter reference](#parameter-reference). The shared storage format is unchanged, so tabs that still run 3.1.0 keep coordinating until you reload them.
 
-5. (Optional) If videos stop playing when the browser is in the background or when the screen is switched off, you can also install this companion script:
+**Upgrading from 2.x** — Start with the new profile defaults. The priority selector, Web Locks option and per-stream notification controls have been removed. Several setting names have changed and are case-sensitive. Reapply your changes using the [parameter reference](#parameter-reference).
 
-   **Install Mobile Browser Background Video**
-   https://greasyfork.org/en/scripts/563528-mobile-browser-background-video
+If you also want the website’s own video to continue playing in the background, see the separate [Mobile Browser Background Video](https://greasyfork.org/en/scripts/563528-mobile-browser-background-video) project.
 
 ---
 
@@ -129,245 +105,184 @@ This script works with any mobile browser that supports the Tampermonkey extensi
 
 ### Understanding the Master Tab Concept
 
-The script uses a **Master Tab** system. When you activate KeepAlive on any YouTube or Vimeo tab, that tab becomes the master. The important part is that the master tab protects **all browser tabs**, not just itself.
-
-The recommended approach is to dedicate one YouTube or Vimeo tab as your permanent master tab. This tab does not need to play any real video content — it simply needs to exist and have KeepAlive activated.
+The master tab runs KeepAlive for the browser. Other supported tabs monitor their own players and share activity with the master. While the master is alive, they show a dashed circle with a dimmed lock. You can dedicate a tab to this role and leave its page video paused. Individual tabs can still be discarded.
 
 ### Usage
 
-Most mobile browsers require a user gesture before they allow background media playback and MediaSession controls.
+1. Open a supported page and wait for the circle to appear.
+2. Play the page video for a moment, then pause it. Do this before activating either profile. It makes the browser show its Android media card and gives the profiles a clean handover.
+3. Tap the circle once. A white lock indicates that Profile 1 is active locally. You can tap as soon as the circle is visible.
+4. Check for an amber warning. If the browser blocked playback, touch the page anywhere outside the lock. KeepAlive retries on that touch.
+5. Check Android’s media card. It should switch from the video title to **KeepAlive Profil 1** or **KeepAlive Profil 2**. The spelling follows the script. A page player or another app may take over the controls.
 
-1. Open YouTube or Vimeo
-2. Start any video once
-3. Pause it again
-4. Tap the badge once to activate KeepAlive
-5. A white lock icon will appear inside the circle
-6. Check Android notifications — you should now see **"Video KeepAlive"** or **"Audio KeepAlive"** in the media player controls
+Step 2 matters because of how Firefox decides when to offer media controls. It needs media with sound to start in the tab first, and it [does not count a video without an audio track](https://support.mozilla.org/en-US/kb/firefox-media-controls). The Profile 1 stream is such a video, so it can take over an existing media card but cannot make one appear. On the test device, tabs stayed alive reliably only while the card was shown.
 
-### Deactivating the KeepAlive
+Profile 2’s audio loop has sound, so Profile 2 brings up the card by itself. Profile 1 can then take over that card as well. Play and pause the page video first in either case. The handover between the page’s own media session and the profiles works more reliably that way.
 
-To stop KeepAlive:
+### Deactivating KeepAlive
 
-1. Go to the master tab (the one showing the lock icon)
-2. Tap the badge again
-3. The lock will disappear, leaving only the empty circle
-4. The KeepAlive media notification will be removed
+Tap the lock in the master tab. The empty circle means KeepAlive is off in that tab. Use the button for a deliberate stop. A pause from Android’s media controls may trigger a retry. Set `AudioYieldToExternalPause` to `true` if Profile 2’s audio should stay paused after such a pause until you return to the tab.
 
-Alternatively, simply close the master tab.
+Closing the master tab stops its streams. Another tab does not automatically take over. The dashed circle in other tabs clears within about two minutes. To restart, activate KeepAlive in a supported tab.
 
-### Controlling KeepAlive from Notifications
+### Using Profile 2
 
-By default, KeepAlive ignores pause commands from Android notification controls. This prevents accidental deactivation and makes KeepAlive more robust against other apps trying to stop it.
+Hold the circle or the white lock still until the lock turns red. Profile 2 activates while your finger is down. Releasing it only retries a stream that the browser has not started yet. Moving more than 14 pixels horizontally or vertically before activation cancels the gesture by default.
 
-If you prefer to control KeepAlive via the notification player:
+To return to Profile 1 in the same tab, tap the red lock to stop, then tap the empty circle.
 
-1. Set `VideoKeepAliveAllowInput: true` and/or `AudioKeepAliveAllowInput: true` in the profile configuration
-2. You can now pause and resume KeepAlive using the notification media controls
-3. KeepAlive will stay paused until you manually resume it or reactivate via the badge
-
-### Using Profile 2 (Aggressive Mode)
-
-Profile 2 provides more aggressive KeepAlive settings for devices that need stronger protection.
-
-1. Long press the badge (hold for approximately half a second)
-2. A red lock icon will appear, indicating Profile 2 is active
-3. KeepAlive restarts using Profile 2 settings
-
-To return to Profile 1, tap the badge to deactivate KeepAlive. The next short tap activation will use Profile 1 again.
+In Profile 2, Android’s media card can show a progress bar that runs for 4 seconds and then stays at the end. The bar reflects the length of the audio loop. The loop itself keeps repeating.
 
 ### Switching the Master Tab
 
-The master tab can be transferred to any other YouTube or Vimeo tab:
+Open another supported tab. It shows a dashed circle while the current master is alive. Tap the circle for Profile 1 or hold it for Profile 2. The previous master stops its streams when it receives the update. A suspended tab may need time to catch up.
 
-1. Go to another YouTube or Vimeo tab
-2. Tap the badge on that tab
-3. The previous master tab releases automatically, and the new tab becomes the master
+### Reloading the Master Tab
 
-Only one tab can be the master at any time.
+After a reload the master tab recognizes itself and restarts its streams. The browser may block that restart until you touch the page. The lock then appears with an amber border and dot. Touch the page anywhere outside the lock to start the streams. A tap on the lock itself switches KeepAlive off.
+
+A reload starts a new page. Android’s media card may disappear until the page video has played again.
+
+If the browser cannot store a tab identity, the tab gives up its master role when the page is left. Activate KeepAlive again after the reload.
 
 ### Visual Indicator Reference
 
-| Badge Appearance | Meaning |
-|------------------|---------|
-| Empty circle | KeepAlive is available but not active on this tab |
-| Circle with white lock | This tab is the master, Profile 1 is active |
-| Circle with red lock | This tab is the master, Profile 2 is active |
+| Appearance | Meaning |
+| --- | --- |
+| Empty circle | KeepAlive is inactive in this tab and no live master tab is known. |
+| Dashed circle with a dimmed lock | KeepAlive runs in another tab. The lock color shows that tab’s profile. Tap or hold to move it to this tab. |
+| White lock | Profile 1 is active in this tab. |
+| Red lock | Profile 2 is active in this tab. Its audio may be temporarily paused for a page player. |
+| Amber border and dot | Something is missing. A stream is blocked or has failed, both streams are disabled, or tab coordination is disturbed. A lock may still be visible. |
+
+The indicators describe KeepAlive’s own streams and its coordination between tabs. They do not show whether Android displays the media card. The button’s tooltip and screen reader label describe the current state in German.
 
 ---
 
 ## Profile Configuration
 
-### Understanding the Two Profiles
-
-The script includes two configurable profiles:
-
-- **Profile 1** is designed for normal use (lower battery usage).
-- **Profile 2** is designed for aggressive protection (higher battery usage).
-
-You are encouraged to experiment and share your profile settings with the community.
-
 ### Where to Find the Configuration
 
-The profile configuration is located near the top of the userscript:
+Open **MIUI Browser Tab KeepAlive** in Tampermonkey’s editor. The `PROFILE_1`, `PROFILE_2` and `GENERAL_SETTINGS` objects are near the top. Edit the values, save the script and reload the affected tabs. Keep at least one stream enabled in each profile.
 
-1. Open Tampermonkey's dashboard
-2. Find **"MIUI Browser Tab KeepAlive"** and click to edit
-3. Locate the `PROFILE_1` and `PROFILE_2` objects near the top of the code
-4. Modify values as needed
-5. Save the script
+Tampermonkey’s editor may show warning triangles next to some settings. They are style hints about the spaces before the aligned comments and do not affect the script.
 
 ### Parameter Reference
 
-Each profile contains the following parameters:
+The tables show the shipped defaults. Times ending in `Ms` are in milliseconds. The two profiles share the same defaults except for `AudioKeepAlive`.
 
 #### Video KeepAlive
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `VideoKeepAlive` | Boolean | Enable/disable Video KeepAlive (hidden video + MediaSession). |
-| `VideoKeepAliveAllowInput` | Boolean | Allow pause/play from notification controls. `false` = ignores pause commands and resumes automatically. `true` = can be paused and resumed via notifications. |
-| `canvasStreamFps` | Number | FPS for the canvas-based hidden video stream. Higher values create more activity but use more battery. Typical range: `0.1` to `2`. |
-| `muted` | Boolean | Whether the hidden video is muted. For silent operation set `true`. |
-| `volume` | Number | Video volume (0 to 1). Usually keep at `0`. |
+| Setting | Profile 1 | Profile 2 | Purpose |
+| --- | --- | --- | --- |
+| `VideoKeepAlive` | `true` | `true` | Play the hidden canvas stream. |
+| `CanvasStreamFps` | `0.2` | `0.2` | Requested capture rate in frames per second, limited to 0.01–60. |
+
+The helper video is always muted. The canvas stream has no audio track.
 
 #### Audio KeepAlive
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `AudioKeepAlive` | Boolean | Enable/disable Audio KeepAlive (hidden audio + MediaSession). |
-| `AudioKeepAliveAllowInput` | Boolean | Allow pause/play from notification controls. `false` = ignores pause commands and resumes automatically. `true` = can be paused and resumed via notifications. |
-| `AudioFrequencyHz` | Number | Tone frequency in Hz. For quiet/less noticeable output, try high values like `18000`. |
-| `AudioGain` | Number | Tone loudness multiplier. Use very small values like `0.000001` to keep it effectively silent. |
-| `AudioResumeIntervalMs` | Number | Audio resume interval, if it somehow stops (`0 = off`). |
+| Setting | Profile 1 | Profile 2 | Purpose |
+| --- | --- | --- | --- |
+| `AudioKeepAlive` | `false` | `true` | Play the generated WAV loop alongside any enabled video. |
+| `AudioFrequencyHz` | `8` | `8` | Requested tone frequency. The loop uses whole cycles to reduce clicks. |
+| `AudioPcmAmplitude` | `8192` | `8192` | Peak sample amplitude from 1 to 32767. |
+| `AudioVolume` | `0.00025` | `0.00025` | Output volume, limited to 0.000001–1. Disable audio using `AudioKeepAlive`. |
+| `AudioSampleRate` | `8000` | `8000` | Samples per second, limited to 4000–48000. |
+| `AudioLoopDurationSeconds` | `4` | `4` | Loop length in seconds, limited to 4–30. Firefox ignores media shorter than 3 seconds for its media controls. |
+| `AudioYieldToExternalPause` | `false` | `false` | With `false`, restart the audio after the system or another app pauses it. With `true`, leave it paused until you return to the tab or touch the lock. The video keeps running. |
 
-#### KeepAlive Priority / Fallback
+#### Media session and recovery
 
-If **both** `VideoKeepAlive` and `AudioKeepAlive` are enabled, this decides which mode is started first:
+| Setting | Profile 1 | Profile 2 | Purpose |
+| --- | --- | --- | --- |
+| `MediaSession` | `true` | `true` | Publish the profile and site to the browser’s media controls where supported. |
+| `MediaSessionReclaim` | `true` | `true` | Restart the streams with a short pause and play when reclaiming the session, and run the scheduled attempts below. With `false`, KeepAlive makes a single attempt without that pulse when the last player stops. |
+| `MediaSessionReclaimDelayMs` | `250` | `250` | First scheduled attempt after the immediate attempt when the last player stops. |
+| `MediaSessionReclaimRetryMs` | `1500` | `1500` | Second scheduled attempt, measured from the same event. |
+| `MediaSessionReclaimFinalRetryMs` | `5000` | `5000` | Last scheduled attempt, measured from the same event. |
+| `RetryWatchdog` | `true` | `true` | Check the streams at regular intervals and retry unexpected stops or playback errors. The progress watchdog needs this setting too. |
+| `RetryDelayMs` | `1200` | `1200` | Delay before the first retry after an unexpected interruption. It doubles with each further failure. |
+| `RetryMaxDelayMs` | `30000` | `30000` | Upper limit for the retry delay. |
+| `RetryIntervalMs` | `5000` | `5000` | Interval between watchdog checks. |
+| `ProgressWatchdog` | `true` | `true` | Replace a stream whose playback position no longer advances. |
+| `ProgressStallTicks` | `3` | `3` | Watchdog checks without progress before a replacement, limited to 2–20. |
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `KeepAlivePriority` | String | `'video'` or `'audio'`. Primary mode if both are enabled. |
+#### General settings
 
-#### MediaSession Refresh
-
-MediaSession refresh periodically re-asserts the media notification. Some apps may stop playback when this is enabled.
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `mediaSessionRefresh` | Boolean | Enable/disable MediaSession refresh (some music playing apps will stop playing!). |
-| `mediaSessionRefreshIntervalMs` | Number | How often to re-assert. If set to `0` and `true`, it is asserted once at activation. |
-
-#### Retry Watchdog
-
-The retry watchdog restarts KeepAlive if the active mode stops.
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `retryWatchdog` | Boolean | Restart KeepAlive if Audio/Video stops. |
-| `retryDelayMinMs` | Number | Minimum delay between retries (ms). |
-| `retryDelayMaxMs` | Number | Maximum delay with exponential backoff (ms). |
-
-#### Web Lock
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `webLock` | Boolean | Holds an exclusive Web Lock to make the tab look less idle (low-cost mechanism). |
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `LongPressMs` | `550` | Time to hold the button for Profile 2. |
+| `MoveLimitPx` | `14` | Allowed movement along either axis during a press. |
+| `CoordinationPollIntervalMs` | `5000` | Recheck shared ownership in case a change notification was missed. The same timer maintains the button and removes stale activity reports. |
+| `CoordinationRetryMaxMs` | `60000` | Longest wait between attempts to reach shared storage while it fails. |
+| `RealMediaHeartbeatIntervalMs` | `4000` | How often a tab repeats its report of ongoing page playback while another tab is the master. |
+| `RealMediaStaleAfterMs` | `12000` | Expire old reports after at least twice the heartbeat interval. |
+| `IgnoreMutedRealMedia` | `true` | Muted page players do not pause Profile 2’s audio. |
+| `OwnerHeartbeatIntervalMs` | `30000` | How often the master tab confirms that it is alive. Other tabs use it for the dashed circle. With `0`, they show the dashed circle for as long as the shared record names a master. |
 
 ### Tuning Strategy
 
-A practical strategy to find your optimal settings:
-
-1. **Start with defaults** and observe if Profile 1 survives your normal usage.
-2. **If Profile 1 fails**, try Profile 2 (long press).
-3. If you still see reloads:
-   - Try **Audio KeepAlive** instead of Video KeepAlive (or vice versa)
-   - Increase `canvasStreamFps`
-   - Enable `retryWatchdog`
-4. Adjust values to minimize battery usage once you have a stable setup.
+1. Start with Profile 1. Try switching apps with the screen on, then repeat with the screen off.
+2. Repeat the same test with Profile 2. Test a second YouTube tab and a separate music app independently.
+3. Change one setting at a time. If audio interferes with another app, switch back to Profile 1. If the button turns amber, resolve the warning before tuning the timers.
+4. If tabs survive but flash black for a moment when you return, compare Profile 2. See [Tested Devices](#tested-devices).
 
 ---
 
 ## Limitations and Known Issues
 
-**Runs only on YouTube and Vimeo**: The script is designed to run on supported media pages. You can add more `@match` patterns if you want it on other sites.
-
-**Requires one YouTube or Vimeo tab open**: You need at least one supported tab available to run KeepAlive.
-
-**Not a complete guarantee**: Extremely aggressive battery saver modes or critically low memory situations may still cause your browser to be killed.
-
-**Visible media notification**: The **"Video KeepAlive"** / **"Audio KeepAlive"** entry in your media controls is intentional and necessary, but may interfair with other media playing.
-
-**Some browsers may block YouTube userscripts**: If your browser prevents userscripts from running on YouTube, use Vimeo as an alternative.
-
-**Loses effect while media is played in another app**: The workaround relies on the browser’s media notification to appear “active” to the OS. When another app takes over audio/video playback, this signal is replaced and the keep-alive can no longer be maintained. Short playback in another app may sometimes work by chance, but this cannot be relied on.
-
----
+- Android can stop the browser, and the browser can discard individual tabs. A visible lock or notification cannot guarantee that a tab will survive.
+- The lock shows the state of KeepAlive’s own streams. It cannot detect whether Android displays the media card. Follow the sequence in [Usage](#usage) and check the card yourself.
+- KeepAlive can observe page players in participating tabs. It cannot detect playback inside a separate Android app or take control of system audio focus.
+- A browser may delay background timers, block playback or hide media controls. The configured intervals are targets.
+- After a page reload the browser may block the automatic restart until your first touch.
+- Closing the master tab leaves KeepAlive off. No other tab takes over.
+- Profile 2 uses an unmuted audio element at very low volume. It can affect other media apps, and the loop may be audible on some devices.
 
 ## Troubleshooting
 
-### The badge does not appear on YouTube or Vimeo pages
-
-- Verify Tampermonkey is installed and enabled
-- Check the script is enabled in Tampermonkey's dashboard
-- Refresh the page
-- Ensure you are on `youtube.com`, `m.youtube.com`, or `vimeo.com`
-- Some browsers may block userscripts on certain sites — try Vimeo if YouTube does not work
-
-### The KeepAlive media notification does not appear
-
-- Complete the **Initial Setup** (play and pause a video once)
-- Check your browser's media/notification permissions (varies by browser/ROM)
-- If Audio KeepAlive is enabled and your browser blocks autoplay, tap **"Start Audio KeepAlive"** when it appears
-
-### Tabs still reload after switching apps
-
-- Try Profile 2 (long press)
-- Increase `canvasStreamFps`
-- Enable `retryWatchdog`
-- Try switching between Video KeepAlive and Audio KeepAlive
-- Make sure your browser is excluded from battery optimization (MIUI/HyperOS settings vary by device)
-- Follow the optimization steps on dontkillmyapp.com for your device/ROM
-
----
+| Symptom | What to try |
+| --- | --- |
+| No circle | Check extension permissions, open the site directly and reload. Try Vimeo if YouTube blocks injection. If you edited the script, check it for a syntax error and for added length. On the test setup, builds of about 105 KB and more did not start at all. |
+| Amber border or dot | Touch the page anywhere outside the lock. After a reload the browser may block playback until then. If the warning stays, check that a stream is enabled and that Tampermonkey can use shared storage. KeepAlive keeps working in this tab in the meantime. |
+| No Android media card | Play the page video for a moment and pause it, then activate the profile. Profile 1 cannot make the card appear by itself. Profile 2 can. Also check the browser’s media and notification settings. |
+| The media card shows a 4-second progress bar that stops | This is the length of Profile 2’s audio loop. The loop keeps repeating. |
+| Dashed circle remains after the master tab was closed | Wait about two minutes. No tab takes over automatically, so activate KeepAlive again where you want it. |
+| Profile 2 audio goes quiet | Check the other supported tabs. The script yields its audio until their last audible player stops. |
+| Switching master tabs appears delayed | Bring both tabs to the foreground in turn. Allow a polling cycle, then check which tab shows the lock. |
+| Tabs flash black for a moment when you return | The browser probably rebuilt its graphics after time in the background. The tab was kept. Compare Profile 2. |
+| Tabs still reload | Compare both profiles under the same conditions. Review your browser’s battery settings and the [device-specific guidance](https://dontkillmyapp.com/). |
+| Warning triangles in Tampermonkey’s editor | They are style hints about aligned comments. The script runs unchanged. |
 
 ## Tested Devices
 
-| Device | ROM | Browser | Status |
-|--------|-----|---------|--------|
-| Xiaomi MI 11 Ultra | HyperOS | Firefox Mobile | Working |
+The original project reported the following setup. Results can vary between firmware and browser releases.
 
-If you have tested on other devices or browsers, please open an issue or pull request to add your configuration.
+| Device | ROM | Browser | Reported result |
+| --- | --- | --- | --- |
+| Xiaomi Mi 11 Ultra | HyperOS | Firefox Mobile | KeepAlive worked in testing. Other apps taking audio focus can still lead to reloads. |
 
----
+Version 3.2.0 was tried on one Xiaomi phone running HyperOS with Firefox for Android and Tampermonkey 5.5.1. These are reports from that single device.
+
+- Profile 1 kept paused YouTube tabs at their positions for hours while Android showed the KeepAlive media card and no other app played audio.
+- With Profile 1, Firefox released the graphics context of a test canvas about 30 seconds after it went to the background in each of three runs. The tab itself was kept. With Profile 2 this was reported not to happen.
+
+The [architecture guide](architecture.md#11-observations-on-the-test-device) has more detail.
 
 ## Community and Configuration Sharing
 
-Finding the optimal profile settings for your device requires experimentation. Since every device, ROM version, and browser behaves differently, sharing your experiences helps other users.
+When reporting a result, include your device, ROM, browser and userscript versions, profile settings and steps to reproduce the behavior. Mention whether a page player or a separate app was playing audio.
 
-When sharing your configuration, please include:
-- Device model
-- ROM version
-- Browser
-- Your `PROFILE_1` and `PROFILE_2` settings
-
-**Reddit Discussion Thread:**
-https://www.reddit.com/r/Xiaomi/comments/1qlm81b/fixno_rootadb_miuihyperos_keeps_killing_your/
-
-**GitHub Repository:**
-https://github.com/DJ-Flitzefinger/miui-browser-tab-keepalive
-
----
+- [Reddit discussion](https://www.reddit.com/r/Xiaomi/comments/1qlm81b/fixno_rootadb_miuihyperos_keeps_killing_your/)
+- [GitHub repository](https://github.com/DJ-Flitzefinger/miui-browser-tab-keepalive)
 
 ## License
 
-GNU General Public License v3 (GPL-3.0-or-later)
-
----
+GNU General Public License v3 or later (`GPL-3.0-or-later`).
 
 ## Support
 
-Buy me a coffee if you found this script helpful!
+[Buy me a coffee](https://paypal.me/DJFlitzefinger) if you found this script helpful!
 
-https://paypal.me/DJFlitzefinger
-
-
+[new-repo]: https://github.com/DJ-Flitzefinger/mobile-browser-tab-keepalive
