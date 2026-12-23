@@ -1,5 +1,10 @@
 # Mobile Browser Background Video
 
+> [!WARNING]
+> **This copy is no longer maintained.** [Mobile Browser Background Video](https://github.com/DJ-Flitzefinger/mobile-browser-tab-keepalive/tree/main/docs/mobile-browser-background-video) now lives in the Mobile Browser Tab KeepAlive repository.
+>
+> [Install the current script on Greasy Fork](https://greasyfork.org/en/scripts/563528-mobile-browser-background-video) · [View the current source](https://github.com/DJ-Flitzefinger/mobile-browser-tab-keepalive/blob/main/mobile-browser-background-video/mobile-browser-background-video.user.js)
+
 A lightweight Userscript inspired designed to keep **video/audio playing in the background** on **mobile Firefox** (and other browsers using a Userscript manager).
 
 It works by spoofing the **Page Visibility API** so that websites continue to believe the tab is still visible.
@@ -104,6 +109,6 @@ SPOOF_VISIBILITY: true,
 SYNTHETIC_ACTIVITY: false,
 };
 
-## GitHub Repository Site:
+## Current project
 
-https://github.com/DJ-Flitzefinger/miui-browser-tab-keepalive
+[Mobile Browser Tab KeepAlive](https://github.com/DJ-Flitzefinger/mobile-browser-tab-keepalive)

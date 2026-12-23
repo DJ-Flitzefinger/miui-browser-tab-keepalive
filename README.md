@@ -1,8 +1,11 @@
 # MIUI Browser Tab KeepAlive
 
-> **This project continues as [Mobile Browser Tab KeepAlive][new-repo].**
-> Version 3.2.0 is the last release under the name MIUI Browser Tab KeepAlive. New versions, documentation and issues live in the new repository.
-> To switch, disable MIUI Browser Tab KeepAlive in Tampermonkey first. Follow the [installation instructions][new-repo] and reload all open YouTube and Vimeo tabs.
+> [!WARNING]
+> **MIUI Browser Tab KeepAlive 3.2.0 is the final release under this name.** Development continues at [Mobile Browser Tab KeepAlive][new-repo].
+>
+> Disable MIUI Browser Tab KeepAlive in Tampermonkey before you [install the successor from Greasy Fork][new-install]. Both scripts can run on the same page. Save any custom settings and reload all open YouTube and Vimeo tabs after switching.
+>
+> [Quick start and documentation][new-repo] · [Report an issue](https://github.com/DJ-Flitzefinger/mobile-browser-tab-keepalive/issues)
 
 **Version 3.2.0** · Tampermonkey userscript for YouTube and Vimeo on Android · No root required
 
@@ -83,6 +86,8 @@ Firefox Mobile on Android is the primary test browser. Other browsers, including
 KeepAlive runs on HTTPS pages at `youtube.com`, its subdomains (including `m.youtube.com`), `youtu.be`, `vimeo.com` and its subdomains. Open the site directly in a tab. An embedded player on a different site will not display the button.
 
 ## Installation
+
+For new installations, use [Mobile Browser Tab KeepAlive][new-install]. The instructions below apply to the final MIUI version only.
 
 1. Install Tampermonkey from your browser’s extension store. [Tampermonkey for Firefox](https://addons.mozilla.org/firefox/addon/tampermonkey/)
 2. Open the [Greasy Fork listing](https://greasyfork.org/en/scripts/563527-miui-browser-tab-keepalive) or open the project’s `miui-browser-tab-keepalive.user.js` file in Tampermonkey. Check that the script header says `@version 3.2.0` to follow this guide.
@@ -232,6 +237,8 @@ The helper video is always muted. The canvas stream has no audio track.
 
 ## Limitations and Known Issues
 
+KeepAlive is experimental. Results vary by device, firmware and browser. iOS is untested. No script in this project can save or recover form entries.
+
 - Android can stop the browser, and the browser can discard individual tabs. A visible lock or notification cannot guarantee that a tab will survive.
 - The lock shows the state of KeepAlive’s own streams. It cannot detect whether Android displays the media card. Follow the sequence in [Usage](#usage) and check the card yourself.
 - KeepAlive can observe page players in participating tabs. It cannot detect playback inside a separate Android app or take control of system audio focus.
@@ -275,7 +282,7 @@ The [architecture guide](architecture.md#11-observations-on-the-test-device) has
 When reporting a result, include your device, ROM, browser and userscript versions, profile settings and steps to reproduce the behavior. Mention whether a page player or a separate app was playing audio.
 
 - [Reddit discussion](https://www.reddit.com/r/Xiaomi/comments/1qlm81b/fixno_rootadb_miuihyperos_keeps_killing_your/)
-- [GitHub repository](https://github.com/DJ-Flitzefinger/miui-browser-tab-keepalive)
+- [Current GitHub repository][new-repo]
 
 ## License
 
@@ -286,3 +293,4 @@ GNU General Public License v3 or later (`GPL-3.0-or-later`).
 [Buy me a coffee](https://paypal.me/DJFlitzefinger) if you found this script helpful!
 
 [new-repo]: https://github.com/DJ-Flitzefinger/mobile-browser-tab-keepalive
+[new-install]: https://greasyfork.org/en/scripts/612627-mobile-browser-tab-keepalive
